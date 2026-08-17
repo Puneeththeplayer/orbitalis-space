@@ -1,0 +1,1 @@
+ORBITALIS is an interactive deep-space mission control simulator featuring an animated solar system, spacecraft telemetry, star maps, black-hole visualizations, mission events, system diagnostics, and keyboard controls. Built with HTML, CSS, and JavaScript.
