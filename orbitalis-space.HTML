@@ -1,0 +1,1564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>ORBITALIS — Deep Space Telemetry Engine</title>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+    --bg:#02050d;
+    --panel:rgba(5,12,25,.88);
+    --line:#17345b;
+    --text:#d9ecff;
+    --muted:#7594b8;
+    --cyan:#35d9ff;
+    --green:#48ff9b;
+    --yellow:#ffe66b;
+    --red:#ff526b;
+    --purple:#a978ff;
+}
+
+html,body{
+    width:100%;
+    height:100%;
+    overflow:hidden;
+    background:var(--bg);
+    color:var(--text);
+    font-family:Consolas,Monaco,monospace;
+}
+
+canvas{
+    position:fixed;
+    inset:0;
+    width:100%;
+    height:100%;
+}
+
+#spaceCanvas{z-index:0}
+
+.app{
+    position:relative;
+    z-index:2;
+    width:100%;
+    height:100%;
+    display:grid;
+    grid-template-rows:58px 1fr 34px;
+    pointer-events:none;
+}
+
+header{
+    pointer-events:auto;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 18px;
+    background:rgba(2,7,17,.92);
+    border-bottom:1px solid var(--line);
+    box-shadow:0 0 25px rgba(0,180,255,.08);
+}
+
+.logo{
+    font-size:18px;
+    font-weight:bold;
+    letter-spacing:3px;
+    color:var(--cyan);
+}
+
+.logo span{
+    color:white;
+    font-size:10px;
+    letter-spacing:1px;
+}
+
+.headerStats{
+    display:flex;
+    gap:25px;
+    font-size:11px;
+}
+
+.stat b{color:var(--cyan)}
+
+#connection{
+    color:var(--green);
+}
+
+main{
+    display:grid;
+    grid-template-columns:280px 1fr 310px;
+    min-height:0;
+}
+
+.panel{
+    pointer-events:auto;
+    background:var(--panel);
+    border:1px solid var(--line);
+    margin:8px;
+    padding:12px;
+    overflow:auto;
+    backdrop-filter:blur(10px);
+    box-shadow:0 0 25px rgba(0,0,0,.25);
+}
+
+.panel h2{
+    color:var(--cyan);
+    font-size:12px;
+    letter-spacing:2px;
+    margin-bottom:12px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:8px;
+}
+
+.panel h3{
+    color:var(--yellow);
+    font-size:10px;
+    margin:14px 0 7px;
+}
+
+.center{
+    position:relative;
+    min-width:0;
+    min-height:0;
+}
+
+#solarCanvas{
+    position:absolute;
+    inset:8px;
+    width:calc(100% - 16px);
+    height:calc(100% - 16px);
+    border:1px solid var(--line);
+    background:rgba(0,0,0,.12);
+}
+
+.overlay{
+    position:absolute;
+    pointer-events:none;
+}
+
+.missionTitle{
+    top:22px;
+    left:28px;
+    font-size:11px;
+    color:var(--muted);
+    letter-spacing:2px;
+}
+
+.coordinates{
+    top:22px;
+    right:28px;
+    text-align:right;
+    font-size:10px;
+    line-height:18px;
+}
+
+button,select,input{
+    font-family:inherit;
+}
+
+button{
+    background:#071426;
+    border:1px solid #20507d;
+    color:var(--cyan);
+    padding:7px 9px;
+    cursor:pointer;
+    font-size:10px;
+    margin:2px;
+}
+
+button:hover{
+    background:#0c223d;
+    border-color:var(--cyan);
+}
+
+button.active{
+    background:#10344a;
+    border-color:var(--green);
+    color:var(--green);
+}
+
+.controlGrid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:4px;
+}
+
+.data{
+    display:grid;
+    grid-template-columns:1fr auto;
+    gap:7px;
+    font-size:10px;
+    margin:6px 0;
+}
+
+.data span:first-child{color:var(--muted)}
+.data span:last-child{color:white}
+
+.bar{
+    height:7px;
+    background:#07111f;
+    border:1px solid #173250;
+    margin:4px 0 9px;
+}
+
+.bar div{
+    height:100%;
+    width:70%;
+    background:var(--cyan);
+    transition:.4s;
+}
+
+.green{background:var(--green)!important}
+.yellow{background:var(--yellow)!important}
+.red{background:var(--red)!important}
+
+.badge{
+    display:inline-block;
+    padding:3px 5px;
+    border:1px solid var(--green);
+    color:var(--green);
+    font-size:9px;
+}
+
+.alert{
+    border:1px solid var(--red);
+    padding:7px;
+    color:#ff8798;
+    font-size:9px;
+    margin-bottom:5px;
+    background:rgba(255,40,70,.05);
+}
+
+.alert.ok{
+    border-color:#174e3a;
+    color:var(--green);
+}
+
+.console{
+    height:130px;
+    overflow:auto;
+    background:#01040a;
+    border:1px solid #10243d;
+    padding:7px;
+    font-size:9px;
+    line-height:16px;
+}
+
+.console .system{color:var(--cyan)}
+.console .success{color:var(--green)}
+.console .warning{color:var(--yellow)}
+.console .danger{color:var(--red)}
+
+.graph{
+    width:100%;
+    height:100px;
+    background:#020812;
+    border:1px solid #112b48;
+}
+
+.tabs{
+    display:flex;
+    gap:3px;
+    margin-bottom:8px;
+    flex-wrap:wrap;
+}
+
+.tabContent{
+    display:none;
+}
+
+.tabContent.active{
+    display:block;
+}
+
+footer{
+    pointer-events:auto;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 14px;
+    background:#020711;
+    border-top:1px solid var(--line);
+    font-size:9px;
+    color:var(--muted);
+}
+
+#alertBox{
+    position:fixed;
+    z-index:20;
+    top:70px;
+    left:50%;
+    transform:translateX(-50%);
+    width:min(600px,90%);
+    pointer-events:none;
+}
+
+.toast{
+    background:rgba(8,12,25,.96);
+    border:1px solid var(--cyan);
+    padding:12px;
+    margin:5px;
+    text-align:center;
+    box-shadow:0 0 30px rgba(0,210,255,.2);
+    animation:toastIn .3s ease;
+}
+
+.toast.danger{
+    border-color:var(--red);
+    color:var(--red);
+}
+
+@keyframes toastIn{
+    from{transform:translateY(-20px);opacity:0}
+    to{transform:translateY(0);opacity:1}
+}
+
+#blackHoleInfo{
+    font-size:9px;
+    color:var(--muted);
+    line-height:16px;
+}
+
+.miniMap{
+    width:100%;
+    height:150px;
+    border:1px solid var(--line);
+    background:#01040a;
+}
+
+@media(max-width:1100px){
+    main{
+        grid-template-columns:220px 1fr 240px;
+    }
+}
+
+@media(max-width:800px){
+    main{
+        grid-template-columns:1fr;
+        overflow:auto;
+    }
+
+    .panel{
+        max-height:300px;
+    }
+
+    .center{
+        min-height:500px;
+    }
+
+    body{
+        overflow:auto;
+    }
+
+    .app{
+        height:auto;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="spaceCanvas"></canvas>
+
+<div id="alertBox"></div>
+
+<div class="app">
+
+<header>
+    <div class="logo">
+        ORBITALIS
+        <span>// DEEP SPACE TELEMETRY ENGINE</span>
+    </div>
+
+    <div class="headerStats">
+        <div class="stat">MISSION <b id="missionState">ACTIVE</b></div>
+        <div class="stat">UTC <b id="clock">00:00:00</b></div>
+        <div class="stat">LINK <b id="connection">ONLINE</b></div>
+    </div>
+</header>
+
+<main>
+
+<!-- LEFT PANEL -->
+<section class="panel">
+
+<h2>MISSION CONTROL</h2>
+
+<div class="badge" id="missionBadge">MISSION ACTIVE</div>
+
+<h3>MISSION</h3>
+
+<div class="data">
+    <span>Mission</span>
+    <span>ORBITALIS-01</span>
+</div>
+
+<div class="data">
+    <span>Destination</span>
+    <span id="destination">MARS</span>
+</div>
+
+<div class="data">
+    <span>Elapsed</span>
+    <span id="elapsed">00:00:00</span>
+</div>
+
+<div class="data">
+    <span>Simulation</span>
+    <span id="simSpeed">1×</span>
+</div>
+
+<h3>SHIP STATUS</h3>
+
+<div class="data"><span>Fuel</span><span id="fuelText">87%</span></div>
+<div class="bar"><div id="fuelBar" class="green"></div></div>
+
+<div class="data"><span>Power</span><span id="powerText">94%</span></div>
+<div class="bar"><div id="powerBar" class="green"></div></div>
+
+<div class="data"><span>Hull</span><span id="hullText">100%</span></div>
+<div class="bar"><div id="hullBar" class="green"></div></div>
+
+<div class="data"><span>Oxygen</span><span id="oxygenText">98%</span></div>
+<div class="bar"><div id="oxygenBar" class="green"></div></div>
+
+<h3>CONTROLS</h3>
+
+<div class="controlGrid">
+    <button onclick="changeSpeed(.25)">SPEED −</button>
+    <button onclick="changeSpeed(1)">SPEED +</button>
+    <button onclick="togglePause()" id="pauseBtn">PAUSE</button>
+    <button onclick="emergency()">EMERGENCY</button>
+    <button onclick="saveMission()">SAVE</button>
+    <button onclick="loadMission()">LOAD</button>
+</div>
+
+<h3>DESTINATION</h3>
+
+<select id="destinationSelect" style="width:100%;padding:7px;background:#06101e;color:white;border:1px solid #20446b">
+    <option>MARS</option>
+    <option>MOON</option>
+    <option>JUPITER</option>
+    <option>SATURN</option>
+    <option>NEPTUNE</option>
+    <option>DEEP SPACE</option>
+</select>
+
+<h3>KEYBOARD</h3>
+
+<div style="font-size:9px;color:#718aa8;line-height:15px">
+W / S — velocity<br>
+A / D — rotation<br>
+SPACE — pause<br>
+E — emergency<br>
+M — map<br>
+R — reset simulation
+</div>
+
+</section>
+
+
+<!-- CENTER -->
+<section class="center">
+
+<canvas id="solarCanvas"></canvas>
+
+<div class="overlay missionTitle">
+    LIVE SOLAR SYSTEM // SIMULATION MODE
+</div>
+
+<div class="overlay coordinates">
+    LAT <span id="lat">00.000</span><br>
+    LON <span id="lon">00.000</span><br>
+    ALT <span id="alt">384,000</span> KM
+</div>
+
+</section>
+
+
+<!-- RIGHT PANEL -->
+<section class="panel">
+
+<div class="tabs">
+    <button class="active" onclick="openTab('telemetry',this)">TELEMETRY</button>
+    <button onclick="openTab('systems',this)">SYSTEMS</button>
+    <button onclick="openTab('map',this)">STAR MAP</button>
+    <button onclick="openTab('blackhole',this)">BLACK HOLE</button>
+</div>
+
+
+<div id="telemetry" class="tabContent active">
+
+<h2>LIVE TELEMETRY</h2>
+
+<div class="data"><span>Velocity</span><span id="velocity">29.80 km/s</span></div>
+<div class="data"><span>Distance</span><span id="distance">225.4 M km</span></div>
+<div class="data"><span>Temperature</span><span id="temperature">21.4 °C</span></div>
+<div class="data"><span>Radiation</span><span id="radiation">0.08 mSv</span></div>
+<div class="data"><span>G-Force</span><span id="gforce">1.00 G</span></div>
+
+<h3>VELOCITY GRAPH</h3>
+<canvas id="velocityGraph" class="graph"></canvas>
+
+<h3>POWER GRAPH</h3>
+<canvas id="powerGraph" class="graph"></canvas>
+
+<h3>COMMUNICATIONS</h3>
+
+<div class="console" id="console"></div>
+
+</div>
+
+
+<div id="systems" class="tabContent">
+
+<h2>SPACECRAFT SYSTEMS</h2>
+
+<div id="systemList"></div>
+
+<button onclick="runDiagnostics()">RUN FULL DIAGNOSTICS</button>
+<button onclick="repairSystems()">REPAIR SYSTEMS</button>
+
+</div>
+
+
+<div id="map" class="tabContent">
+
+<h2>DEEP SPACE MAP</h2>
+
+<canvas id="starMap" class="miniMap"></canvas>
+
+<div style="font-size:9px;color:#718aa8;margin-top:8px">
+Click the map to select a region of space.
+</div>
+
+<div class="data">
+<span>Sector</span>
+<span id="sector">SOL-001</span>
+</div>
+
+<div class="data">
+<span>Objects</span>
+<span id="objects">1,428</span>
+</div>
+
+</div>
+
+
+<div id="blackhole" class="tabContent">
+
+<h2>BLACK HOLE</h2>
+
+<canvas id="blackHoleCanvas" class="miniMap"></canvas>
+
+<div id="blackHoleInfo">
+MASS: 4.31 × 10⁶ SOLAR MASSES<br>
+TYPE: SUPERMASSIVE<br>
+EVENT HORIZON: 12.7 MILLION KM<br>
+DISTANCE: 26,000 LIGHT YEARS
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+<footer>
+    <span>ORBITALIS CONTROL NETWORK // SIMULATION</span>
+    <span id="footerStatus">ALL SYSTEMS NOMINAL</span>
+</footer>
+
+</div>
+
+
+<script>
+/* =========================================================
+   ORBITALIS
+   DEEP SPACE TELEMETRY ENGINE
+   ========================================================= */
+
+const $ = id => document.getElementById(id);
+
+let paused = false;
+let simulationSpeed = 1;
+let missionSeconds = 0;
+let velocity = 29.8;
+let fuel = 87;
+let power = 94;
+let hull = 100;
+let oxygen = 98;
+let distance = 225.4;
+let temperature = 21.4;
+let radiation = .08;
+let gforce = 1;
+
+let velocityHistory = [];
+let powerHistory = [];
+
+const state = {
+    angle: 0,
+    cameraX: 0,
+    cameraY: 0,
+    zoom: 1,
+    shipX: 0,
+    shipY: -150
+};
+
+
+/* =========================================================
+   STARFIELD
+   ========================================================= */
+
+const spaceCanvas = $("spaceCanvas");
+const sctx = spaceCanvas.getContext("2d");
+
+let stars = [];
+
+function resizeSpace(){
+    spaceCanvas.width = innerWidth * devicePixelRatio;
+    spaceCanvas.height = innerHeight * devicePixelRatio;
+    sctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+
+    stars = [];
+
+    for(let i=0;i<500;i++){
+        stars.push({
+            x:Math.random()*innerWidth,
+            y:Math.random()*innerHeight,
+            z:Math.random()*2+0.2,
+            size:Math.random()*1.8+.2,
+            twinkle:Math.random()*Math.PI*2
+        });
+    }
+}
+
+resizeSpace();
+addEventListener("resize",resizeSpace);
+
+function drawStars(t){
+
+    sctx.fillStyle="#02050d";
+    sctx.fillRect(0,0,innerWidth,innerHeight);
+
+    for(const star of stars){
+
+        star.twinkle += .01;
+
+        let alpha=.35+Math.sin(star.twinkle)*.3;
+
+        sctx.globalAlpha=alpha;
+
+        sctx.beginPath();
+        sctx.arc(
+            star.x,
+            star.y,
+            star.size*star.z,
+            0,
+            Math.PI*2
+        );
+
+        sctx.fillStyle="#dceeff";
+        sctx.fill();
+
+        if(star.z>1.7 && Math.random()<.004){
+
+            sctx.strokeStyle="#6de8ff";
+            sctx.beginPath();
+            sctx.moveTo(star.x,star.y);
+            sctx.lineTo(star.x-20,star.y+20);
+            sctx.stroke();
+        }
+    }
+
+    sctx.globalAlpha=1;
+}
+
+
+/* =========================================================
+   SOLAR SYSTEM
+   ========================================================= */
+
+const solarCanvas=$("solarCanvas");
+const ctx=solarCanvas.getContext("2d");
+
+function resizeSolar(){
+    const r=solarCanvas.getBoundingClientRect();
+    solarCanvas.width=r.width*devicePixelRatio;
+    solarCanvas.height=r.height*devicePixelRatio;
+    ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+}
+
+resizeSolar();
+addEventListener("resize",resizeSolar);
+
+const planets=[
+    {name:"Mercury",r:45,size:3,color:"#aaa",speed:.045},
+    {name:"Venus",r:70,size:5,color:"#d7a85d",speed:.032},
+    {name:"Earth",r:100,size:6,color:"#4d9cff",speed:.025},
+    {name:"Mars",r:135,size:5,color:"#d65b4b",speed:.019},
+    {name:"Jupiter",r:185,size:12,color:"#c99868",speed:.011},
+    {name:"Saturn",r:235,size:10,color:"#d6bd83",speed:.008},
+    {name:"Uranus",r:280,size:8,color:"#7edbe4",speed:.005},
+    {name:"Neptune",r:320,size:8,color:"#4f72e8",speed:.004}
+];
+
+function drawSolar(){
+
+    const w=solarCanvas.clientWidth;
+    const h=solarCanvas.clientHeight;
+
+    ctx.clearRect(0,0,w,h);
+
+    const cx=w/2+state.cameraX;
+    const cy=h/2+state.cameraY;
+
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.scale(state.zoom,state.zoom);
+
+    /* orbital rings */
+
+    for(const p of planets){
+
+        ctx.beginPath();
+        ctx.arc(0,0,p.r,0,Math.PI*2);
+        ctx.strokeStyle="rgba(70,130,190,.16)";
+        ctx.lineWidth=1;
+        ctx.stroke();
+    }
+
+    /* sun */
+
+    const glow=ctx.createRadialGradient(0,0,2,0,0,45);
+
+    glow.addColorStop(0,"#fff");
+    glow.addColorStop(.15,"#fff3a0");
+    glow.addColorStop(.5,"rgba(255,180,50,.3)");
+    glow.addColorStop(1,"transparent");
+
+    ctx.fillStyle=glow;
+    ctx.beginPath();
+    ctx.arc(0,0,45,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.fillStyle="#ffd45a";
+    ctx.beginPath();
+    ctx.arc(0,0,15,0,Math.PI*2);
+    ctx.fill();
+
+    /* planets */
+
+    for(const p of planets){
+
+        p.angle=(p.angle||Math.random()*6.28)+p.speed*.1*simulationSpeed;
+
+        const x=Math.cos(p.angle)*p.r;
+        const y=Math.sin(p.angle)*p.r;
+
+        if(p.name==="Saturn"){
+
+            ctx.save();
+            ctx.translate(x,y);
+            ctx.rotate(.3);
+
+            ctx.strokeStyle="#c9b77b";
+            ctx.lineWidth=3;
+
+            ctx.beginPath();
+            ctx.ellipse(0,0,18,5,0,0,Math.PI*2);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        ctx.fillStyle=p.color;
+
+        ctx.beginPath();
+        ctx.arc(x,y,p.size,0,Math.PI*2);
+        ctx.fill();
+
+        if(p.name==="Earth"){
+
+            ctx.strokeStyle="rgba(60,180,255,.6)";
+            ctx.beginPath();
+            ctx.arc(x,y,p.size+3,0,Math.PI*2);
+            ctx.stroke();
+        }
+
+        ctx.font="8px Consolas";
+        ctx.fillStyle="#7794b6";
+        ctx.fillText(p.name,x+p.size+5,y+3);
+    }
+
+    /* spacecraft */
+
+    const sx=state.shipX;
+    const sy=state.shipY;
+
+    ctx.save();
+    ctx.translate(sx,sy);
+    ctx.rotate(state.angle);
+
+    ctx.fillStyle="#dcefff";
+
+    ctx.beginPath();
+    ctx.moveTo(0,-10);
+    ctx.lineTo(7,9);
+    ctx.lineTo(0,6);
+    ctx.lineTo(-7,9);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle="#35d9ff";
+    ctx.fillRect(-14,-1,7,7);
+    ctx.fillRect(7,-1,7,7);
+
+    if(!paused){
+
+        ctx.fillStyle="#ff8a36";
+        ctx.beginPath();
+        ctx.moveTo(-3,7);
+        ctx.lineTo(0,18+Math.random()*8);
+        ctx.lineTo(3,7);
+        ctx.fill();
+    }
+
+    ctx.restore();
+
+    ctx.restore();
+
+    /* HUD crosshair */
+
+    ctx.strokeStyle="rgba(53,217,255,.2)";
+    ctx.beginPath();
+    ctx.moveTo(w/2-15,h/2);
+    ctx.lineTo(w/2+15,h/2);
+    ctx.moveTo(w/2,h/2-15);
+    ctx.lineTo(w/2,h/2+15);
+    ctx.stroke();
+}
+
+
+/* =========================================================
+   BLACK HOLE
+   ========================================================= */
+
+const bh=$("blackHoleCanvas");
+const bhctx=bh.getContext("2d");
+
+function drawBlackHole(t){
+
+    const w=bh.width=bh.clientWidth*devicePixelRatio;
+    const h=bh.height=bh.clientHeight*devicePixelRatio;
+
+    bhctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+
+    const cx=bh.clientWidth/2;
+    const cy=bh.clientHeight/2;
+
+    bhctx.clearRect(0,0,bh.clientWidth,bh.clientHeight);
+
+    for(let i=0;i<100;i++){
+
+        const a=i*.5+t*.0002;
+        const r=15+i*.5;
+
+        const x=cx+Math.cos(a)*r*1.6;
+        const y=cy+Math.sin(a)*r*.55;
+
+        bhctx.fillStyle=`hsla(${25+i},100%,${45+i/3}%,.5)`;
+
+        bhctx.beginPath();
+        bhctx.arc(x,y,1.5,0,Math.PI*2);
+        bhctx.fill();
+    }
+
+    const g=bhctx.createRadialGradient(cx,cy,3,cx,cy,50);
+    g.addColorStop(0,"#000");
+    g.addColorStop(.35,"#000");
+    g.addColorStop(.55,"rgba(80,0,120,.4)");
+    g.addColorStop(1,"transparent");
+
+    bhctx.fillStyle=g;
+    bhctx.beginPath();
+    bhctx.arc(cx,cy,55,0,Math.PI*2);
+    bhctx.fill();
+
+    bhctx.fillStyle="#000";
+    bhctx.beginPath();
+    bhctx.arc(cx,cy,22,0,Math.PI*2);
+    bhctx.fill();
+}
+
+
+/* =========================================================
+   STAR MAP
+   ========================================================= */
+
+const mapCanvas=$("starMap");
+const mapctx=mapCanvas.getContext("2d");
+
+function drawMap(){
+
+    mapCanvas.width=mapCanvas.clientWidth*devicePixelRatio;
+    mapCanvas.height=mapCanvas.clientHeight*devicePixelRatio;
+
+    mapctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+
+    const w=mapCanvas.clientWidth;
+    const h=mapCanvas.clientHeight;
+
+    mapctx.fillStyle="#01040a";
+    mapctx.fillRect(0,0,w,h);
+
+    for(let i=0;i<180;i++){
+
+        const x=Math.random()*w;
+        const y=Math.random()*h;
+
+        mapctx.fillStyle="rgba(200,230,255,.6)";
+        mapctx.fillRect(x,y,1,1);
+    }
+
+    mapctx.strokeStyle="rgba(40,140,220,.25)";
+
+    for(let x=0;x<w;x+=30){
+        mapctx.beginPath();
+        mapctx.moveTo(x,0);
+        mapctx.lineTo(x,h);
+        mapctx.stroke();
+    }
+
+    for(let y=0;y<h;y+=30){
+        mapctx.beginPath();
+        mapctx.moveTo(0,y);
+        mapctx.lineTo(w,y);
+        mapctx.stroke();
+    }
+
+    mapctx.fillStyle="#35d9ff";
+    mapctx.beginPath();
+    mapctx.arc(w/2,h/2,4,0,Math.PI*2);
+    mapctx.fill();
+
+    mapctx.font="8px Consolas";
+    mapctx.fillText("SOL",w/2+8,h/2);
+}
+
+drawMap();
+
+mapCanvas.onclick=e=>{
+
+    const r=mapCanvas.getBoundingClientRect();
+
+    const x=e.clientX-r.left;
+    const y=e.clientY-r.top;
+
+    $("sector").textContent=
+        "SEC-"+Math.floor(x)+":"+Math.floor(y);
+
+    $("objects").textContent=
+        Math.floor(500+Math.random()*5000).toLocaleString();
+
+    log("Navigation sector selected.","system");
+};
+
+
+/* =========================================================
+   TELEMETRY
+   ========================================================= */
+
+function updateTelemetry(){
+
+    if(!paused){
+
+        velocity += (Math.random()-.5)*.05*simulationSpeed;
+        velocity=Math.max(5,velocity);
+
+        distance += velocity*.00001*simulationSpeed;
+
+        temperature += (Math.random()-.5)*.08;
+
+        radiation=Math.max(
+            .01,
+            radiation+(Math.random()-.5)*.01
+        );
+
+        gforce=1+Math.sin(missionSeconds/3)*.03;
+
+        fuel-=.0008*simulationSpeed;
+        power-=.0003*simulationSpeed;
+        oxygen-=.0001*simulationSpeed;
+
+        fuel=Math.max(0,fuel);
+        power=Math.max(0,power);
+        oxygen=Math.max(0,oxygen);
+
+        velocityHistory.push(velocity);
+        powerHistory.push(power);
+
+        if(velocityHistory.length>100)
+            velocityHistory.shift();
+
+        if(powerHistory.length>100)
+            powerHistory.shift();
+    }
+
+    $("velocity").textContent=velocity.toFixed(2)+" km/s";
+    $("distance").textContent=distance.toFixed(2)+" M km";
+    $("temperature").textContent=temperature.toFixed(1)+" °C";
+    $("radiation").textContent=radiation.toFixed(2)+" mSv";
+    $("gforce").textContent=gforce.toFixed(2)+" G";
+
+    $("fuelText").textContent=fuel.toFixed(0)+"%";
+    $("powerText").textContent=power.toFixed(0)+"%";
+    $("oxygenText").textContent=oxygen.toFixed(0)+"%";
+
+    $("fuelBar").style.width=fuel+"%";
+    $("powerBar").style.width=power+"%";
+    $("oxygenBar").style.width=oxygen+"%";
+
+    updateBarColor($("fuelBar"),fuel);
+    updateBarColor($("powerBar"),power);
+    updateBarColor($("oxygenBar"),oxygen);
+
+    $("lat").textContent=
+        (Math.sin(missionSeconds/20)*80).toFixed(3);
+
+    $("lon").textContent=
+        (Math.cos(missionSeconds/30)*180).toFixed(3);
+
+    $("alt").textContent=
+        Math.floor(384000+Math.sin(missionSeconds/10)*2000)
+        .toLocaleString();
+}
+
+function updateBarColor(bar,value){
+
+    bar.classList.remove("green","yellow","red");
+
+    if(value>60)bar.classList.add("green");
+    else if(value>30)bar.classList.add("yellow");
+    else bar.classList.add("red");
+}
+
+
+/* =========================================================
+   GRAPH SYSTEM
+   ========================================================= */
+
+function drawGraph(canvas,data){
+
+    const c=canvas.getContext("2d");
+
+    const w=canvas.width=canvas.clientWidth*devicePixelRatio;
+    const h=canvas.height=canvas.clientHeight*devicePixelRatio;
+
+    c.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+
+    const W=canvas.clientWidth;
+    const H=canvas.clientHeight;
+
+    c.clearRect(0,0,W,H);
+
+    c.strokeStyle="rgba(50,110,170,.18)";
+
+    for(let x=0;x<W;x+=30){
+        c.beginPath();
+        c.moveTo(x,0);
+        c.lineTo(x,H);
+        c.stroke();
+    }
+
+    for(let y=0;y<H;y+=20){
+        c.beginPath();
+        c.moveTo(0,y);
+        c.lineTo(W,y);
+        c.stroke();
+    }
+
+    if(data.length<2)return;
+
+    const min=Math.min(...data);
+    const max=Math.max(...data);
+    const range=Math.max(.1,max-min);
+
+    c.beginPath();
+
+    data.forEach((v,i)=>{
+
+        const x=i/(data.length-1)*W;
+        const y=H-(v-min)/range*(H-15)-7;
+
+        if(i===0)c.moveTo(x,y);
+        else c.lineTo(x,y);
+    });
+
+    c.strokeStyle="#35d9ff";
+    c.lineWidth=1.5;
+    c.stroke();
+}
+
+
+/* =========================================================
+   CONSOLE
+   ========================================================= */
+
+function log(message,type="system"){
+
+    const line=document.createElement("div");
+    line.className=type;
+    line.textContent=
+        `[${new Date().toLocaleTimeString()}] ${message}`;
+
+    $("console").appendChild(line);
+
+    $("console").scrollTop=$("console").scrollHeight;
+}
+
+log("ORBITALIS telemetry engine initialized.","system");
+log("Deep-space network connection established.","success");
+log("Navigation computer online.","success");
+log("All primary systems nominal.","success");
+
+
+/* =========================================================
+   SYSTEM DIAGNOSTICS
+   ========================================================= */
+
+const systems=[
+    ["Navigation Computer","ONLINE"],
+    ["Life Support","ONLINE"],
+    ["Fusion Reactor","ONLINE"],
+    ["Communications Array","ONLINE"],
+    ["Thermal Control","ONLINE"],
+    ["Attitude Control","ONLINE"],
+    ["Long Range Radar","ONLINE"],
+    ["Quantum Clock","ONLINE"],
+    ["Ion Drive","ONLINE"],
+    ["Shield Generator","ONLINE"]
+];
+
+function renderSystems(){
+
+    $("systemList").innerHTML="";
+
+    systems.forEach((s,i)=>{
+
+        const div=document.createElement("div");
+
+        div.style.display="grid";
+        div.style.gridTemplateColumns="1fr auto";
+        div.style.padding="6px 0";
+        div.style.borderBottom="1px solid #0d2037";
+        div.style.fontSize="9px";
+
+        div.innerHTML=`
+            <span>${s[0]}</span>
+            <span style="color:${s[1]==="ONLINE"?"#48ff9b":"#ff526b"}">
+                ${s[1]}
+            </span>
+        `;
+
+        $("systemList").appendChild(div);
+    });
+}
+
+renderSystems();
+
+function runDiagnostics(){
+
+    log("Beginning full spacecraft diagnostic...","system");
+
+    setTimeout(()=>{
+        log("Navigation: PASS","success");
+        log("Life support: PASS","success");
+        log("Power systems: PASS","success");
+        log("Thermal control: PASS","success");
+        log("Drive system: PASS","success");
+        toast("FULL DIAGNOSTIC COMPLETE — ALL SYSTEMS PASS");
+    },700);
+}
+
+function repairSystems(){
+
+    hull=Math.min(100,hull+5);
+    power=Math.max(0,power-2);
+
+    log("Automated repair cycle initiated.","system");
+    log("Hull integrity restored.","success");
+}
+
+
+/* =========================================================
+   MISSION EVENTS
+   ========================================================= */
+
+function randomEvent(){
+
+    if(Math.random()>.015 || paused)return;
+
+    const events=[
+        {
+            text:"MICROMETEOROID DETECTED",
+            effect:()=>{
+                hull-=Math.random()*3;
+                log("Micrometeoroid impact detected.","danger");
+            }
+        },
+        {
+            text:"SOLAR FLARE DETECTED",
+            effect:()=>{
+                radiation+=.2;
+                power-=1;
+                log("Solar flare increasing radiation levels.","warning");
+            }
+        },
+        {
+            text:"COMMUNICATIONS BURST RECEIVED",
+            effect:()=>{
+                log("Deep-space transmission received.","success");
+            }
+        },
+        {
+            text:"ION DRIVE THRUST VARIATION",
+            effect:()=>{
+                velocity+=Math.random()*2;
+                log("Ion drive thrust adjusted.","warning");
+            }
+        }
+    ];
+
+    const e=events[Math.floor(Math.random()*events.length)];
+
+    e.effect();
+    toast(e.text,"danger");
+}
+
+function emergency(){
+
+    paused=true;
+
+    $("missionState").textContent="EMERGENCY";
+    $("missionState").style.color="var(--red)";
+
+    $("missionBadge").textContent="EMERGENCY MODE";
+    $("missionBadge").style.borderColor="var(--red)";
+    $("missionBadge").style.color="var(--red)";
+
+    $("footerStatus").textContent="EMERGENCY PROTOCOL ACTIVE";
+
+    log("EMERGENCY PROTOCOL ACTIVATED.","danger");
+
+    toast("⚠ EMERGENCY PROTOCOL ACTIVATED","danger");
+}
+
+
+/* =========================================================
+   TOAST
+   ========================================================= */
+
+function toast(text,type=""){
+
+    const div=document.createElement("div");
+
+    div.className="toast "+type;
+    div.textContent=text;
+
+    $("alertBox").appendChild(div);
+
+    setTimeout(()=>{
+        div.remove();
+    },3500);
+}
+
+
+/* =========================================================
+   SIMULATION CONTROLS
+   ========================================================= */
+
+function changeSpeed(delta){
+
+    simulationSpeed+=delta;
+
+    simulationSpeed=Math.max(
+        .25,
+        Math.min(10,simulationSpeed)
+    );
+
+    $("simSpeed").textContent=
+        simulationSpeed.toFixed(2).replace(".00","")+"×";
+}
+
+function togglePause(){
+
+    paused=!paused;
+
+    $("pauseBtn").textContent=
+        paused?"RESUME":"PAUSE";
+
+    $("missionState").textContent=
+        paused?"PAUSED":"ACTIVE";
+
+    log(
+        paused?
+        "Simulation paused.":
+        "Simulation resumed.",
+        paused?"warning":"success"
+    );
+}
+
+$("destinationSelect").onchange=e=>{
+
+    $("destination").textContent=e.target.value;
+
+    log(
+        "Destination updated: "+e.target.value,
+        "system"
+    );
+};
+
+
+/* =========================================================
+   TABS
+   ========================================================= */
+
+function openTab(id,button){
+
+    document.querySelectorAll(".tabContent")
+        .forEach(x=>x.classList.remove("active"));
+
+    document.querySelectorAll(".tabs button")
+        .forEach(x=>x.classList.remove("active"));
+
+    $(id).classList.add("active");
+    button.classList.add("active");
+
+    if(id==="map")drawMap();
+}
+
+
+/* =========================================================
+   SAVE / LOAD
+   ========================================================= */
+
+function saveMission(){
+
+    const save={
+        missionSeconds,
+        velocity,
+        fuel,
+        power,
+        hull,
+        oxygen,
+        distance,
+        temperature,
+        radiation,
+        gforce,
+        destination:$("destination").textContent
+    };
+
+    localStorage.setItem(
+        "orbitalis-save",
+        JSON.stringify(save)
+    );
+
+    log("Mission state saved to local storage.","success");
+    toast("MISSION SAVED");
+}
+
+function loadMission(){
+
+    const raw=localStorage.getItem("orbitalis-save");
+
+    if(!raw){
+        toast("NO SAVED MISSION FOUND","danger");
+        return;
+    }
+
+    const s=JSON.parse(raw);
+
+    missionSeconds=s.missionSeconds;
+    velocity=s.velocity;
+    fuel=s.fuel;
+    power=s.power;
+    hull=s.hull;
+    oxygen=s.oxygen;
+    distance=s.distance;
+    temperature=s.temperature;
+    radiation=s.radiation;
+    gforce=s.gforce;
+
+    $("destination").textContent=s.destination;
+    $("destinationSelect").value=s.destination;
+
+    log("Mission state restored.","success");
+    toast("MISSION LOADED");
+}
+
+
+/* =========================================================
+   KEYBOARD CONTROLS
+   ========================================================= */
+
+document.addEventListener("keydown",e=>{
+
+    if(e.code==="Space"){
+        e.preventDefault();
+        togglePause();
+    }
+
+    if(e.key.toLowerCase()==="e")
+        emergency();
+
+    if(e.key.toLowerCase()==="r"){
+        state.cameraX=0;
+        state.cameraY=0;
+        state.zoom=1;
+        toast("VIEW RESET");
+    }
+
+    if(e.key.toLowerCase()==="w")
+        velocity+=.2;
+
+    if(e.key.toLowerCase()==="s")
+        velocity=Math.max(0,velocity-.2);
+
+    if(e.key.toLowerCase()==="a")
+        state.angle-=.1;
+
+    if(e.key.toLowerCase()==="d")
+        state.angle+=.1;
+
+    if(e.key.toLowerCase()==="m"){
+        const btn=
+            [...document.querySelectorAll(".tabs button")]
+            .find(x=>x.textContent==="STAR MAP");
+
+        if(btn)openTab("map",btn);
+    }
+});
+
+
+/* =========================================================
+   MISSION CLOCK
+   ========================================================= */
+
+function formatTime(sec){
+
+    sec=Math.floor(sec);
+
+    const h=Math.floor(sec/3600);
+    const m=Math.floor(sec%3600/60);
+    const s=sec%60;
+
+    return [h,m,s]
+        .map(x=>String(x).padStart(2,"0"))
+        .join(":");
+}
+
+
+/* =========================================================
+   MAIN LOOP
+   ========================================================= */
+
+let lastTime=performance.now();
+
+function loop(time){
+
+    const dt=(time-lastTime)/1000;
+    lastTime=time;
+
+    drawStars(time);
+    drawSolar();
+    drawBlackHole(time);
+
+    if(!paused){
+
+        missionSeconds+=dt*simulationSpeed;
+
+        $("elapsed").textContent=
+            formatTime(missionSeconds);
+
+        $("clock").textContent=
+            new Date().toISOString().substring(11,19);
+
+        state.shipY=
+            -150+
+            Math.sin(missionSeconds*.25)*20;
+
+        state.shipX=
+            Math.cos(missionSeconds*.18)*20;
+
+        updateTelemetry();
+        randomEvent();
+    }
+
+    drawGraph($("velocityGraph"),velocityHistory);
+    drawGraph($("powerGraph"),powerHistory);
+
+    requestAnimationFrame(loop);
+}
+
+requestAnimationFrame(loop);
+
+
+/* =========================================================
+   SYSTEM HEALTH MONITOR
+   ========================================================= */
+
+setInterval(()=>{
+
+    if(paused)return;
+
+    if(fuel<25){
+
+        log("Fuel reserves below 25%.","warning");
+        $("footerStatus").textContent="LOW FUEL";
+    }
+
+    if(power<25){
+
+        log("Power reserves below 25%.","warning");
+        $("footerStatus").textContent="LOW POWER";
+    }
+
+    if(oxygen<30){
+
+        log("Oxygen reserves critical.","danger");
+        $("footerStatus").textContent="OXYGEN CRITICAL";
+    }
+
+    if(hull<50){
+
+        log("Hull integrity compromised.","danger");
+        $("footerStatus").textContent="HULL DAMAGE";
+    }
+
+},10000);
+
+
+/* =========================================================
+   INITIALIZATION
+   ========================================================= */
+
+window.addEventListener("load",()=>{
+
+    resizeSpace();
+    resizeSolar();
+    drawMap();
+
+    velocityHistory=Array(40).fill(velocity);
+    powerHistory=Array(40).fill(power);
+
+    log("ORBITALIS online.","success");
+    log("Welcome, mission commander.","system");
+});
+
+</script>
+
+</body>
+</html>
